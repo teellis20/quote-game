@@ -1,7 +1,8 @@
 // Who Said It? - run with: node server.mjs
 // No dependencies. Needs Node 18+ and friends.json: [{ "text": "...", "answer": "..." }]
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createSocket } from "node:dgram";
 import { networkInterfaces, release } from "node:os";
 import { randomInt, randomUUID } from "node:crypto";
@@ -21,6 +22,33 @@ const choices = [...new Set(quotes.map((q) => q.answer))].sort();
 if (choices.length < 2) {
   console.error("friends.json needs quotes from at least two characters.");
   process.exit(1);
+}
+
+// ---------- Pictures ----------
+// Any image next to server.mjs can be served. A character's photo is the file named
+// after them (any case), or one of their nicknames. The logo is any file with "logo" in its name.
+const images = readdirSync(fileURLToPath(file("."))).filter((f) => /^[\w-]+\.(jpe?g|png|webp|avif|gif)$/i.test(f));
+const NICKNAMES = { phoebe: ["pheebs"], joey: ["joe"], chandler: ["bing"], rachel: ["rach"], monica: ["mon"] };
+const base = (f) => f.replace(/\.\w+$/, "").toLowerCase();
+const faces = Object.fromEntries(
+  choices.flatMap((name) => {
+    const names = [name.toLowerCase(), ...(NICKNAMES[name.toLowerCase()] ?? [])];
+    const found = images.find((f) => names.includes(base(f)));
+    return found ? [[name, `/img/${found}`]] : [];
+  })
+);
+const logoFile = images.find((f) => base(f).includes("logo"));
+const logo = logoFile ? `/img/${logoFile}` : null;
+
+// Some of the photos are WebP or AVIF saved as .jpg, so go by the file's first bytes.
+function imageType(buf) {
+  const ascii = (start, end) => buf.toString("latin1", start, end);
+  if (buf[0] === 0xff && buf[1] === 0xd8) return "image/jpeg";
+  if (ascii(1, 4) === "PNG") return "image/png";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  if (ascii(4, 8) === "ftyp" && /avi[fs]/.test(ascii(8, 12))) return "image/avif";
+  if (ascii(0, 3) === "GIF") return "image/gif";
+  return "application/octet-stream";
 }
 
 let deck = [];
@@ -52,6 +80,8 @@ function sharedState() {
     round,
     rounds,
     choices,
+    faces,
+    logo,
     quote: phase === "question" || phase === "reveal" ? quote.text : null,
     // The answer only leaves the server once the round is over.
     answer: phase === "reveal" ? quote.answer : null,
@@ -205,7 +235,8 @@ function lanAddresses() {
   return Object.entries(networkInterfaces())
     .filter(([name]) => !virtual.test(name))
     .flatMap(([, list]) => list)
-    .filter((a) => a.family === "IPv4" && !a.internal)
+    // 169.254.x.x is what Windows gives adapters that aren't connected to anything.
+    .filter((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254."))
     .map((a) => a.address)
     .sort((a, b) => (b === mainAddress) - (a === mainAddress) || b.startsWith("192.168.") - a.startsWith("192.168."));
 }
@@ -269,6 +300,15 @@ const server = createServer(async (req, res) => {
       return res.end(readFileSync(file(pages[url.pathname])));
     }
 
+    if (req.method === "GET" && url.pathname.startsWith("/img/")) {
+      const name = decodeURIComponent(url.pathname.slice(5));
+      if (images.includes(name)) {
+        const buf = readFileSync(file(name));
+        res.writeHead(200, { "Content-Type": imageType(buf), "Cache-Control": "max-age=3600" });
+        return res.end(buf);
+      }
+    }
+
     if (req.method === "GET" && url.pathname === "/events/host") {
       return openStream(req, res, () => (hosts.add(res), push(res, hostState())), () => hosts.delete(res));
     }
@@ -320,7 +360,10 @@ server.on("error", (err) => {
 
 mainAddress = await findMainAddress();
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`\nWho Said It? is running with ${quotes.length} quotes.\n`);
+  console.log(`\nWho Said It? is running with ${quotes.length} quotes.`);
+  const noFace = choices.filter((c) => !faces[c]);
+  if (noFace.length) console.log(`No photo found for: ${noFace.join(", ")}. Name the file after them, like ross.jpg.`);
+  console.log();
   console.log(`Host screen (TV or laptop): http://localhost:${PORT}/host`);
   for (const ip of lanAddresses()) console.log(`Players join at:            http://${ip}:${PORT}`);
   if (/microsoft/i.test(release())) {

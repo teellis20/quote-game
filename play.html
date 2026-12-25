@@ -21,6 +21,12 @@
   button { font-weight:800; color:var(--ink); background:var(--hot); touch-action:manipulation; }
   #choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   #choices button { min-height:84px; font-size:21px; overflow-wrap:anywhere; }
+  #choices button.face { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+  #choices .face img { width:100%; height:clamp(80px,14vh,130px); object-fit:cover; object-position:center 25%; display:block; }
+  #choices .face span { padding:8px 6px 10px; }
+  /* The logo is black on transparent with lots of empty space, so crop it onto a cream card. */
+  .logo { display:block; width:220px; max-width:70%; aspect-ratio:3/1; object-fit:cover; object-position:50% 40%; background:var(--cream); margin:0 0 12px; border-radius:10px; }
+  #answerFace { display:block; width:160px; height:160px; object-fit:cover; object-position:center 25%; border-radius:50%; border:4px solid var(--gold); margin:0 0 16px; }
   #choices button:nth-child(6n+1) { background:#f5bd41; }
   #choices button:nth-child(6n+2) { background:#ff8d70; }
   #choices button:nth-child(6n+3) { background:#8fd0a8; }
@@ -42,6 +48,7 @@
 
 <main>
   <form id="join" hidden>
+    <img class="logo" id="joinLogo" src="/img/friendsLogo.png" alt="" onerror="this.remove()">
     <h1>Who Said It?</h1>
     <label for="name">Your name</label>
     <input id="name" maxlength="16" autocomplete="off" required>
@@ -56,6 +63,7 @@
   </section>
 
   <section id="message" aria-live="polite" hidden>
+    <img id="answerFace" alt="" hidden>
     <h1 id="title"></h1>
     <p class="points" id="points"></p>
     <p class="dim" id="detail"></p>
@@ -115,9 +123,17 @@ function render(s) {
     $("choices").classList.toggle("locked", !!you.choice);
     $("choices").replaceChildren(...s.choices.map((name) => {
       const b = document.createElement("button");
-      b.textContent = name;
+      const face = s.faces?.[name];
+      if (face) {
+        const img = Object.assign(document.createElement("img"), { src: face, alt: "" });
+        img.onerror = () => { img.remove(); b.classList.remove("face"); };
+        const label = Object.assign(document.createElement("span"), { textContent: name });
+        b.append(img, label);
+      } else {
+        b.textContent = name;
+      }
       b.disabled = !!you.choice;
-      b.className = you.choice === name ? "picked" : "";
+      b.className = [face ? "face" : "", you.choice === name ? "picked" : ""].join(" ").trim();
       b.onclick = () => pick(name, s.round);
       return b;
     }));
@@ -131,6 +147,9 @@ function render(s) {
       : [you.choice ? "Nope!" : "Too slow!", `It was ${s.answer}`, place],
     final: [you.rank === 1 ? "You win!" : `${ordinal(you.rank)} place`, `${you.score} points`, "Thanks for playing."],
   }[s.phase];
+  const answerFace = s.phase === "reveal" && s.faces?.[s.answer];
+  show("answerFace", !!answerFace);
+  if (answerFace && $("answerFace").getAttribute("src") !== answerFace) $("answerFace").src = answerFace;
   $("title").textContent = title;
   $("points").textContent = points;
   $("detail").textContent = detail;
