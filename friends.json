@@ -36,7 +36,7 @@
     "answer": "Chandler"
   },
   {
-    "text": "[inner monologue] So this is going pretty good. Dinner was nice. We've got a lot in common. Ooh, Victoria's Secret. We even like the same books. Ooh, there's a scary painting. Wait a minute. I think I've been scared by that painting before. You know what? This whole place looks familiar. I have definitely been in this apartment. I know I've seen this weird plant before. Ow! It did that the last time! Oh, my God. I've gone out with this girl before. Yeah. We had sex on this couch. And then on that chair, and- No. No, we didn't do it here, which is weird, because it seems like a perfectly good place. Ow! That's why.",
+    "text": "[inner monologue] So this is going pretty good. Dinner was nice. We've got a lot in common. Ooh, Victoria's Secret. We even like the same books. Ooh, there's a scary painting. Wait a minute. I think I've been scared by that painting before. You know what? This whole place looks familiar. I have definitely been in this apartment.",
     "answer": "Joey"
   },
   {
@@ -188,7 +188,7 @@
     "answer": "Joey"
   },
   {
-    "text": "I'd like to propose a toast to Monica and Chandler, the greatest couple in the world, and my best friends. Now, when I first found out they were getting married, I was a little angry. I was like, \"Why, God? Why? How could you take them away from me?!\" But then I thought back over all our memories together. Some happy memories. [laughs] And there were some sad memories. [whimpers] I'm sorry. And some scared memories. Whoa! And then I realized I'll always be their friend. Their friend who can speak in many dialects, and has training in stage combat and is willing to do partial nudity. Oh, to the happy couple.",
+    "text": "I'd like to propose a toast to Monica and Chandler, the greatest couple in the world, and my best friends. Now, when I first found out they were getting married, I was a little angry. I was like, \"Why, God? Why? How could you take them away from me?!\" ",
     "answer": "Joey"
   },
   {
@@ -296,7 +296,7 @@
     "answer": "Monica"
   },
   {
-    "text": "Why are there only two of you? Where's Leslie? Well, you can't answer. Leslie? Where are you, Leslie? Now would be a good time for your first words. Well, look at you. You are a little bit mischievous. My gosh. Oh, you're a lot mischievous. Well, it'll dry. You sit with your brother and sister now ... who aren't there.",
+    "text": "Why are there only two of you? Where's Leslie? Well, you can't answer. Leslie? Where are you, Leslie? Now would be a good time for your first words.",
     "answer": "Phoebe"
   },
   {
@@ -356,7 +356,7 @@
     "answer": "Monica"
   },
   {
-    "text": "There will come a time in each of your careers when you'll have a chance to screw over another soap opera actor. I had such an opportunity in the recent present. And I'm ashamed to say that I took it. I advised a fellow actor to play a role ... homosexually. We both auditioned for the part and, as it turned out, they they liked the stupid \"gay\" thing and cast him. And now he's got a two-year contract opposite Susan Lucci, the first lady of daytime television. And me? Me, I'm stuck here teaching a bunch of people, most of whom are too ugly to even be on TV.",
+    "text": "There will come a time in each of your careers when you'll have a chance to screw over another soap opera actor. I had such an opportunity in the recent present. And I'm ashamed to say that I took it. I advised a fellow actor to play a role ... homosexually.",
     "answer": "Joey"
   },
   {
@@ -540,10 +540,6 @@
     "answer": "Phoebe"
   },
   {
-    "text": "I cannot believe that. I mean, I don't really like it when Ross goes out with anyone, but my sister? Isn't that like incest or something? Oh, my God, and they're gonna have sex. Oh, no. And what if he marries her too? This is just terrible. This is just terrible. And I can't stop it. I don't own Ross, you know. And Jill should be able to do whatever it is that she wants to do. Oh, my God, I can't believe Ross is marrying my little sister.",
-    "answer": "Rachel"
-  },
-  {
     "text": "Unbelievable. I mean, you really kept Joey's underwear? Why? Why would you do that?",
     "answer": "Ross"
   },
@@ -576,7 +572,7 @@
     "answer": "Chandler"
   },
   {
-    "text": "Everyone calm down. Calm down! I have something that I'd like to say. Who here likes Ross? Of course you don't like him. He didn't give you any money. He raised his own hand when I asked, \"Who likes Ross?\" And he's wearing two name tags. I'll be honest with you guys. When I first met Ross, I didn't like him at all. But then once I got to know him, I saw that he is really sweet and caring and very generous. I mean, all I'm saying is, don't judge Ross before you get to know him. I mean, I like all of you guys now. But when I first met you, you know? Kurt? I thought, abrasive drunk. Lola? Mind-numbingly stupid. You guys. Gold digger, cradle-robbing perv. So I think you all know what I mean.",
+    "text": "Everyone calm down. Calm down! I have something that I'd like to say. Who here likes Ross? Of course you don't like him. He didn't give you any money. He raised his own hand when I asked, \"Who likes Ross?\" And he's wearing two name tags.",
     "answer": "Phoebe"
   },
   {
@@ -610,10 +606,6 @@
   {
     "text": "No, Mom, I am not dead. I know it's not something to kid about. It was just a practical joke between Chandler and me, but it's over, okay? Actually, no. Even if I had died, you would not be left childless. Monica?",
     "answer": "Ross"
-  },
-  {
-    "text": "Chandler, for so long I wondered if I would ever find my prince. My soul mate. Then three years ago, at another wedding, I turned to a friend for comfort. And instead, I found everything that I'd ever been looking for my whole life. And now here we are with our future before us. And I only want to spend it with you. My prince. My soul mate. My friend. Unless you don't want to. You go.",
-    "answer": "Monica"
   },
   {
     "text": "[inner monologue] All right, all right! It's been 14 1/2 minutes and you still haven't said one word. God! Do something! Just make contact. Smile! There you go. You're definitely scaring her.",
@@ -1020,7 +1012,7 @@
     "answer": "Monica"
   },
   {
-    "text": "Okay, it's time for the toast. I know that normally Ross gives the toast, but this year I'm going to do it. [crowd groans] No, it's gonna be great. Really. Okay. Mom, Dad, when I got married one of the things that made me sure I could do it was the amazing example the two of you two set. For that, and so many other things, I want to say thank you. I know I probably don't say it enough but I love you. When I look around this room, I'm saddened by the thought of those who could not be with us. Nana, my beloved grandmother, who would so want to be here. But she can't because she's dead. As is our dog, Chi-Chi. I mean, look how cute she is- Was. Do me a favor, pass this to my parents. Remember, um, she's dead, okay? Her and Nana, gone. Wow! Hey, does anybody remember when Debra Winger had to say goodbye to her children in \"Terms of Endearment\"? Didn't see that? No movie fans?! You want to hear something sad? The other day, I was watching \"60 Minutes\" and there was this piece on orphans in Romania who have been so neglected that they were incapable of love. You people are made of stone! Here's to Mom and Dad. Whatever!",
+    "text": "When I look around this room, I'm saddened by the thought of those who could not be with us. Nana, my beloved grandmother, who would so want to be here. But she can't because she's dead. As is our dog, Chi-Chi. I mean, look how cute she is- Was. Do me a favor, pass this to my parents. Remember, um, she's dead, okay? Her and Nana, gone.",
     "answer": "Monica"
   },
   {

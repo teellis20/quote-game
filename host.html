@@ -50,6 +50,14 @@
   button:disabled { opacity:.45; cursor:default; }
   :focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
   label { color:var(--dim); }
+  #whoAnswered { display:flex; flex-wrap:wrap; gap:12px; margin-top:clamp(16px,2.5vw,32px); }
+  #whoAnswered li { padding:.35em .9em; border-radius:999px; background:var(--panel); color:var(--dim); font-weight:600; }
+  #whoAnswered li.done { background:var(--gold); color:var(--ink); }
+  #whoAnswered li.done::before { content:"✓ "; }
+  #whoAnswered li.pop { animation:pop .35s ease-out; }
+  @keyframes pop { 40% { transform:scale(1.25); } }
+  @media (prefers-reduced-motion:reduce) { #whoAnswered li.pop { animation:none; } }
+  #sound { margin-left:auto; }
   #offline { background:var(--hot); color:var(--ink); padding:.5em 1em; border-radius:10px; font-weight:700; }
 </style>
 </head>
@@ -81,6 +89,7 @@
     <blockquote id="quote"></blockquote>
     <div class="bar" id="bar"><i id="fill"></i></div>
     <div class="row"><span id="answered"></span><span id="clock"></span></div>
+    <ul id="whoAnswered" aria-label="Who has answered"></ul>
   </section>
 
   <section id="results" hidden>
@@ -104,6 +113,7 @@
   <button id="skip" hidden>Skip this quote</button>
   <button class="main" id="again" hidden>Back to lobby</button>
   <button id="end" hidden>End game</button>
+  <button id="sound" aria-pressed="true">Sound: on</button>
 </footer>
 
 <script>
@@ -111,6 +121,39 @@ const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || "" });
 let state = null, deadline = 0, addressIndex = 0;
+let questionKey = "", seenAnswered = new Set(), lastSecond = Infinity;
+
+// ---------- Sound ----------
+// Made with Web Audio, so there are no files to load. Browsers only allow sound after
+// someone clicks the page, and the host clicks Start game before any sound is needed.
+let audio = null;
+let soundOn = (() => { try { return localStorage.getItem("wsi-sound") !== "off"; } catch { return true; } })();
+document.addEventListener("pointerdown", () => {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+});
+
+function note(freq, at, length, type = "triangle", volume = 0.2) {
+  if (!soundOn || !audio || audio.state !== "running") return;
+  const start = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + length);
+}
+const sounds = {
+  tick: (last) => note(last ? 1320 : 880, 0, 0.09, "square", 0.07),
+  reveal: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.4)),
+  final: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, i * 0.13, i === 5 ? 0.9 : 0.3)),
+};
+
+function showSound() {
+  $("sound").textContent = `Sound: ${soundOn ? "on" : "off"}`;
+  $("sound").setAttribute("aria-pressed", soundOn);
+}
 
 // Small QR encoder: byte mode, error level L, versions 1-5 (up to 106 characters).
 function qrMatrix(text) {
@@ -194,6 +237,9 @@ const act = (action, extra = {}) =>
   fetch("/api/host", { method: "POST", body: JSON.stringify({ action, ...extra }) }).catch(() => {});
 
 function render(s) {
+  const before = state?.phase;
+  if (before === "question" && s.phase === "reveal") sounds.reveal();
+  if (before === "reveal" && s.phase === "final") sounds.final();
   state = s;
   deadline = Date.now() + s.remainingMs;
   const lobby = s.phase === "lobby", question = s.phase === "question", reveal = s.phase === "reveal", final = s.phase === "final";
@@ -233,6 +279,19 @@ function render(s) {
     $("quote").textContent = `“${s.quote}”`;
     $("quote").classList.toggle("long", s.quote.length > 110);
     $("answered").textContent = `${s.players.filter((p) => p.answered).length} of ${s.players.length} answered`;
+    // A new quote (or a skip) starts a fresh list and countdown.
+    const key = `${s.round}|${s.quote}`;
+    if (key !== questionKey) {
+      questionKey = key;
+      seenAnswered = new Set();
+      lastSecond = Infinity;
+    }
+    $("whoAnswered").replaceChildren(...s.players.map((p) => {
+      const fresh = p.answered && !seenAnswered.has(p.tag);
+      if (p.answered) seenAnswered.add(p.tag);
+      const cls = [p.answered ? "done" : "", fresh ? "pop" : "", p.connected ? "" : "off"].filter(Boolean).join(" ");
+      return el("li", p.name, cls);
+    }));
     tick();
   }
 
@@ -261,7 +320,13 @@ function tick() {
   const left = Math.max(0, deadline - Date.now());
   $("fill").style.width = `${(left / state.totalMs) * 100}%`;
   $("bar").classList.toggle("low", left < 5000);
-  $("clock").textContent = `${Math.ceil(left / 1000)}s`;
+  const second = Math.ceil(left / 1000);
+  $("clock").textContent = `${second}s`;
+  // Tick through the last five seconds. Only on the way down, so a resync can't double a tick.
+  if (second < lastSecond) {
+    if (second <= 5 && second > 0 && lastSecond !== Infinity) sounds.tick(second === 1);
+    lastSecond = second;
+  }
 }
 setInterval(tick, 100);
 
@@ -269,6 +334,12 @@ $("start").onclick = () => act("start", { rounds: $("rounds").value, seconds: $(
 for (const id of ["next", "reveal", "skip"]) $(id).onclick = () => act(id);
 $("otherAddress").onclick = () => { addressIndex++; render(state); };
 $("again").onclick = () => act("lobby");
+$("sound").onclick = () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem("wsi-sound", soundOn ? "on" : "off"); } catch {}
+  showSound();
+};
+showSound();
 $("end").onclick = () => { if (confirm("End this game and clear the scores?")) act("lobby"); };
 
 const events = new EventSource("/events/host");
