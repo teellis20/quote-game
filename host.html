@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Said It? Host</title>
+<style>
+  :root { --bg:#12343b; --panel:#1b474f; --line:#2f626b; --cream:#fff4dc; --dim:#b5cfce; --hot:#ff7a59; --gold:#f5bd41; --ink:#10272c; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--cream); font:clamp(16px,1.5vw,24px)/1.4 system-ui,sans-serif; display:flex; flex-direction:column; padding:clamp(16px,3vw,48px); gap:clamp(16px,2.5vw,36px); }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; color:var(--dim); }
+  header strong { color:var(--cream); font-size:1.2em; }
+  main { flex:1; display:flex; flex-direction:column; justify-content:center; }
+  h1, blockquote, .big { font-family:Georgia,"Times New Roman",serif; font-weight:700; line-height:1.15; margin:0; text-wrap:balance; }
+  h1 { font-size:clamp(40px,7vw,110px); }
+  .url { font-size:clamp(20px,2.4vw,40px); font-weight:800; color:var(--gold); overflow-wrap:anywhere; margin:.1em 0 0; }
+  .label { color:var(--dim); margin:0; }
+  ul, ol { list-style:none; margin:0; padding:0; }
+  .join { display:flex; flex-wrap:wrap; align-items:center; gap:clamp(20px,4vw,64px); margin-bottom:clamp(16px,2.5vw,36px); }
+  #qr { width:clamp(200px,42vh,460px); background:#fff; border-radius:16px; display:block; }
+  .join h1 { margin-bottom:.35em; font-size:clamp(36px,5.2vw,84px); }
+  .join > div { flex:1; min-width:min(100%,320px); }
+  #help { margin-top:16px; color:var(--dim); max-width:46em; }
+  #help summary { cursor:pointer; }
+  #help p { margin:.5em 0; color:var(--cream); }
+  #lobbyPlayers { display:flex; flex-wrap:wrap; gap:12px; min-height:3em; margin-top:12px; }
+  #lobbyPlayers button { background:var(--panel); color:var(--cream); font-weight:600; }
+  .off { opacity:.45; }
+  blockquote { font-size:clamp(30px,5vw,84px); }
+  blockquote.long { font-size:clamp(24px,3.4vw,56px); }
+  .bar { height:14px; background:var(--panel); border-radius:7px; overflow:hidden; margin:clamp(24px,4vw,56px) 0 12px; }
+  .bar i { display:block; height:100%; width:100%; background:var(--gold); }
+  .bar.low i { background:var(--hot); }
+  .row { display:flex; justify-content:space-between; gap:16px; font-variant-numeric:tabular-nums; }
+  .big { font-size:clamp(44px,7vw,110px); color:var(--gold); }
+  #revealQuote { font-size:clamp(18px,1.9vw,30px); margin:0 0 .5em; }
+  #board { margin-top:clamp(16px,2.5vw,36px); }
+  #board li { display:grid; grid-template-columns:2em 1fr auto 5em; gap:16px; align-items:baseline; padding:.4em 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  #board li > :last-child { text-align:right; font-weight:700; }
+  #board .guess { color:var(--dim); }
+  #board .right { color:var(--gold); font-weight:700; }
+  footer { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  button, select { font:inherit; border:0; border-radius:10px; padding:.55em 1em; cursor:pointer; background:var(--panel); color:var(--cream); }
+  button.main { background:var(--hot); color:var(--ink); font-weight:800; }
+  button:disabled { opacity:.45; cursor:default; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+  label { color:var(--dim); }
+  #offline { background:var(--hot); color:var(--ink); padding:.5em 1em; border-radius:10px; font-weight:700; }
+</style>
+</head>
+<body>
+<header><strong>Who Said It?</strong><span id="progress"></span></header>
+<div id="offline" role="status" hidden>Lost the game server. Reconnecting…</div>
+
+<main>
+  <section id="lobby" hidden>
+    <div class="join">
+      <svg id="qr" role="img" aria-label="QR code to join the game"></svg>
+      <div>
+        <h1>Scan to play</h1>
+        <p class="label">Point your phone's camera at the code. You need to be on the same Wi-Fi. Or go to</p>
+        <p class="url" id="joinUrl"></p>
+        <details id="help">
+          <summary>Phone can't connect?</summary>
+          <p id="diagnosis"></p>
+          <button id="otherAddress" hidden>Try a different address</button>
+        </details>
+      </div>
+    </div>
+    <p class="label" id="playerCount"></p>
+    <ul id="lobbyPlayers"></ul>
+  </section>
+
+  <section id="question" hidden>
+    <blockquote id="quote"></blockquote>
+    <div class="bar" id="bar"><i id="fill"></i></div>
+    <div class="row"><span id="answered"></span><span id="clock"></span></div>
+  </section>
+
+  <section id="results" hidden>
+    <p id="revealQuote"></p>
+    <p class="big" id="headline"></p>
+    <ol id="board"></ol>
+  </section>
+</main>
+
+<footer>
+  <button class="main" id="start" hidden>Start game</button>
+  <span id="settings" hidden>
+    <label>Rounds <select id="rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+    <label>Seconds <select id="seconds"><option>10</option><option>15</option><option selected>20</option><option>30</option></select></label>
+  </span>
+  <button class="main" id="next" hidden>Next quote</button>
+  <button id="reveal" hidden>Show answer</button>
+  <button id="skip" hidden>Skip this quote</button>
+  <button class="main" id="again" hidden>Back to lobby</button>
+  <button id="end" hidden>End game</button>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => { $(id).hidden = !on; };
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || "" });
+let state = null, deadline = 0, addressIndex = 0;
+
+// Small QR encoder: byte mode, error level L, versions 1-5 (up to 106 characters).
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const DATA = [19, 34, 55, 80, 108], ECC = [7, 10, 15, 20, 26];
+  const v = DATA.findIndex((n) => bytes.length + 2 <= n);
+  if (v < 0) throw new Error("Address is too long for the QR code");
+  const size = 21 + v * 4;
+
+  // Data: mode 4, length, bytes, terminator, padding.
+  const bits = [];
+  const add = (value, n) => { while (n--) bits.push((value >> n) & 1); };
+  add(4, 4); add(bytes.length, 8); bytes.forEach((b) => add(b, 8)); add(0, 4);
+  const words = [];
+  for (let i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  for (let pad = 0xec; words.length < DATA[v]; pad ^= 0xec ^ 0x11) words.push(pad);
+
+  // Reed-Solomon error correction.
+  const mul = (a, b) => { let r = 0; for (; b; b >>= 1) { if (b & 1) r ^= a; a = (a << 1) ^ (a & 128 ? 0x11d : 0); } return r; };
+  let gen = [1];
+  for (let i = 0, root = 1; i < ECC[v]; i++, root = mul(root, 2)) {
+    const next = [...gen, 0];
+    gen.forEach((g, j) => { next[j + 1] ^= mul(g, root); });
+    gen = next;
+  }
+  const rem = [...words, ...Array(ECC[v]).fill(0)];
+  for (let i = 0; i < words.length; i++) {
+    const f = rem[i];
+    gen.forEach((g, j) => { rem[i + j] ^= mul(g, f); });
+  }
+  const stream = [...words, ...rem.slice(words.length)];
+
+  // Fixed patterns.
+  const grid = Array.from({ length: size }, () => Array(size).fill(null));
+  const set = (x, y, on) => { if (x >= 0 && y >= 0 && x < size && y < size) grid[y][x] = on ? 1 : 0; };
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  const square = (cx, cy, r, off) => {
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) set(cx + x, cy + y, !off.includes(Math.max(Math.abs(x), Math.abs(y))));
+  };
+  square(3, 3, 4, [2, 4]); square(size - 4, 3, 4, [2, 4]); square(3, size - 4, 4, [2, 4]);
+  if (v) square(size - 7, size - 7, 2, [1]);
+
+  // Format info: level L, mask 0.
+  let r = 8;
+  for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >> 9) * 0x537);
+  const format = ((8 << 10) | r) ^ 0x5412;
+  for (let i = 0; i < 15; i++) {
+    const on = (format >> i) & 1;
+    if (i < 6) set(8, i, on); else if (i < 8) set(8, i + 1, on); else if (i === 8) set(7, 8, on); else set(14 - i, 8, on);
+    if (i < 8) set(size - 1 - i, 8, on); else set(8, size - 15 + i, on);
+  }
+  set(8, size - 8, 1);
+
+  // Zigzag the data in, two columns at a time.
+  let n = 0, up = true;
+  for (let right = size - 1; right > 0; right -= 2, up = !up) {
+    if (right === 6) right = 5;
+    for (let k = 0; k < size; k++) for (const x of [right, right - 1]) {
+      const y = up ? size - 1 - k : k;
+      if (grid[y][x] !== null) continue;
+      const bit = ((stream[n >> 3] ?? 0) >> (7 - (n & 7))) & 1;
+      n++;
+      grid[y][x] = bit ^ ((x + y) % 2 === 0 ? 1 : 0);
+    }
+  }
+  return grid;
+}
+
+function drawQr(url) {
+  if ($("qr").dataset.url === url) return;
+  $("qr").dataset.url = url;
+  const grid = qrMatrix(url), full = grid.length + 8;
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", grid.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+  $("qr").setAttribute("viewBox", `0 0 ${full} ${full}`);
+  $("qr").setAttribute("shape-rendering", "crispEdges");
+  $("qr").replaceChildren(path);
+}
+
+const act = (action, extra = {}) =>
+  fetch("/api/host", { method: "POST", body: JSON.stringify({ action, ...extra }) }).catch(() => {});
+
+function render(s) {
+  state = s;
+  deadline = Date.now() + s.remainingMs;
+  const lobby = s.phase === "lobby", question = s.phase === "question", reveal = s.phase === "reveal", final = s.phase === "final";
+
+  show("lobby", lobby); show("question", question); show("results", reveal || final);
+  show("start", lobby); show("settings", lobby);
+  show("next", reveal); show("reveal", question); show("skip", question);
+  show("again", final); show("end", question || reveal);
+  $("progress").textContent = question || reveal ? `Round ${s.round} of ${s.rounds}` : "";
+
+  if (lobby) {
+    // A host page opened by network address already knows one that works.
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+    const urls = [...new Set([...(local ? [] : [location.origin]), ...s.joinUrls])];
+    const url = urls[addressIndex % urls.length];
+    show("qr", !!url);
+    if (url) drawQr(url);
+    $("joinUrl").textContent = url ? url.replace("http://", "") : "No network found. Connect this computer to Wi-Fi and restart the server.";
+    show("otherAddress", urls.length > 1);
+    $("diagnosis").textContent = s.devicesSeen
+      ? `${s.devicesSeen} other device${s.devicesSeen > 1 ? "s have" : " has"} reached this computer, so the network is working. If a phone is stuck, reload the page on it.`
+      : "No phone has reached this computer yet. Check that the phone is on the same Wi-Fi (not guest or mobile data), then allow Node through this computer's firewall and turn off any VPN.";
+    $("playerCount").textContent = s.players.length ? `${s.players.length} in. Click a name to remove it.` : "Waiting for players…";
+    $("start").disabled = !s.players.length;
+    $("lobbyPlayers").replaceChildren(...s.players.map((p) => {
+      const li = document.createElement("li"), b = el("button", p.name, p.connected ? "" : "off");
+      b.setAttribute("aria-label", `Remove ${p.name}`);
+      b.onclick = () => act("remove", { tag: p.tag });
+      li.append(b);
+      return li;
+    }));
+  }
+
+  if (question) {
+    $("quote").textContent = `“${s.quote}”`;
+    $("quote").classList.toggle("long", s.quote.length > 110);
+    $("answered").textContent = `${s.players.filter((p) => p.answered).length} of ${s.players.length} answered`;
+    tick();
+  }
+
+  if (reveal || final) {
+    show("revealQuote", reveal);
+    $("revealQuote").textContent = reveal ? `“${s.quote}”` : "";
+    const winners = s.players.filter((p) => p.rank === 1).map((p) => p.name);
+    $("headline").textContent = reveal ? s.answer
+      : winners.length > 1 ? `${winners.join(" and ")} tie!` : `${winners[0] ?? "Nobody"} wins!`;
+    $("next").textContent = s.round >= s.rounds ? "See final scores" : "Next quote";
+    $("board").replaceChildren(...s.players.map((p) => {
+      const li = el("li", "", p.connected ? "" : "off");
+      const right = reveal && p.choice === s.answer;
+      const guess = !reveal ? "" : right ? `+${p.gained}` : p.choice ? `said ${p.choice}` : "no answer";
+      li.append(el("span", p.rank), el("span", p.name), el("span", guess, right ? "right" : "guess"), el("span", p.score));
+      return li;
+    }));
+  }
+}
+
+function tick() {
+  if (state?.phase !== "question") return;
+  const left = Math.max(0, deadline - Date.now());
+  $("fill").style.width = `${(left / state.totalMs) * 100}%`;
+  $("bar").classList.toggle("low", left < 5000);
+  $("clock").textContent = `${Math.ceil(left / 1000)}s`;
+}
+setInterval(tick, 100);
+
+$("start").onclick = () => act("start", { rounds: $("rounds").value, seconds: $("seconds").value });
+for (const id of ["next", "reveal", "skip"]) $(id).onclick = () => act(id);
+$("otherAddress").onclick = () => { addressIndex++; render(state); };
+$("again").onclick = () => act("lobby");
+$("end").onclick = () => { if (confirm("End this game and clear the scores?")) act("lobby"); };
+
+const events = new EventSource("/events/host");
+events.onmessage = (e) => { show("offline", false); render(JSON.parse(e.data)); };
+events.onerror = () => show("offline", true);
+</script>
+</body>
+</html>

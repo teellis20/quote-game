@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Said It?</title>
+<style>
+  :root { --bg:#12343b; --panel:#1b474f; --cream:#fff4dc; --dim:#b5cfce; --hot:#ff7a59; --gold:#f5bd41; --ink:#10272c; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--cream); font:18px/1.4 system-ui,sans-serif; display:flex; flex-direction:column; padding:20px; gap:16px; }
+  header { display:flex; justify-content:space-between; gap:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  main { flex:1; display:flex; flex-direction:column; justify-content:center; width:100%; max-width:520px; margin:0 auto; }
+  h1, .quote { font-family:Georgia,"Times New Roman",serif; line-height:1.2; margin:0 0 16px; text-wrap:balance; }
+  h1 { font-size:44px; }
+  .quote { font-size:24px; font-weight:700; }
+  p { margin:0 0 12px; }
+  .dim { color:var(--dim); }
+  input, button { font:inherit; width:100%; border:0; border-radius:12px; padding:16px; }
+  input { font-size:20px; background:var(--cream); color:var(--ink); margin:6px 0 12px; }
+  button { font-weight:800; color:var(--ink); background:var(--hot); touch-action:manipulation; }
+  #choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #choices button { min-height:84px; font-size:21px; overflow-wrap:anywhere; }
+  #choices button:nth-child(6n+1) { background:#f5bd41; }
+  #choices button:nth-child(6n+2) { background:#ff8d70; }
+  #choices button:nth-child(6n+3) { background:#8fd0a8; }
+  #choices button:nth-child(6n+4) { background:#f3a6c0; }
+  #choices button:nth-child(6n+5) { background:#8cc6ee; }
+  #choices button:nth-child(6n) { background:#c9b4f0; }
+  #choices.locked button:not(.picked) { opacity:.25; }
+  #choices .picked { outline:4px solid var(--cream); outline-offset:-4px; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+  #status { min-height:1.4em; margin:14px 0 0; text-align:center; }
+  #error { color:#ffb9a5; min-height:1.4em; margin-top:12px; }
+  #offline { background:var(--hot); color:var(--ink); padding:8px 14px; border-radius:10px; font-weight:700; }
+  .points { font-size:28px; font-weight:800; color:var(--gold); }
+</style>
+</head>
+<body>
+<header><span id="me"></span><span id="score"></span></header>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+
+<main>
+  <form id="join" hidden>
+    <h1>Who Said It?</h1>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="16" autocomplete="off" required>
+    <button>Join game</button>
+    <p id="error" role="alert"></p>
+  </form>
+
+  <section id="question" hidden>
+    <p class="quote" id="quote"></p>
+    <div id="choices"></div>
+    <p id="status" class="dim" role="status"></p>
+  </section>
+
+  <section id="message" aria-live="polite" hidden>
+    <h1 id="title"></h1>
+    <p class="points" id="points"></p>
+    <p class="dim" id="detail"></p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => { $(id).hidden = !on; };
+// Storage can be blocked in private browsing, so the game works without it.
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+let id = store.get("wsi-id"), events = null, state = null, deadline = 0;
+
+const post = async (path, body) => {
+  const res = await fetch(path, { method: "POST", body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+};
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
+
+function showJoin() {
+  events?.close(); events = null; id = null; state = null;
+  store.set("wsi-id", null);
+  for (const s of ["question", "message", "offline"]) show(s, false);
+  $("me").textContent = $("score").textContent = "";
+  $("name").value = store.get("wsi-name") || "";
+  show("join", true);
+}
+
+function connect() {
+  events?.close();
+  events = new EventSource(`/events/player?id=${encodeURIComponent(id)}`);
+  events.onmessage = (e) => {
+    show("offline", false);
+    const data = JSON.parse(e.data);
+    data.gone ? showJoin() : render(data);
+  };
+  events.onerror = () => show("offline", true);
+}
+
+function render(s) {
+  state = s;
+  deadline = Date.now() + s.remainingMs;
+  const { you } = s;
+  show("join", false);
+  show("question", s.phase === "question");
+  show("message", s.phase !== "question");
+  $("me").textContent = you.name;
+  $("score").textContent = `${you.score} points`;
+
+  if (s.phase === "question") {
+    $("quote").textContent = `“${s.quote}”`;
+    $("choices").classList.toggle("locked", !!you.choice);
+    $("choices").replaceChildren(...s.choices.map((name) => {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.disabled = !!you.choice;
+      b.className = you.choice === name ? "picked" : "";
+      b.onclick = () => pick(name, s.round);
+      return b;
+    }));
+    return tick();
+  }
+
+  const place = `You're in ${ordinal(you.rank)} place of ${you.of}.`;
+  const [title, points, detail] = {
+    lobby: ["You're in!", "", "Watch the big screen. The game starts soon."],
+    reveal: you.choice === s.answer ? ["Got it!", `+${you.gained}`, place]
+      : [you.choice ? "Nope!" : "Too slow!", `It was ${s.answer}`, place],
+    final: [you.rank === 1 ? "You win!" : `${ordinal(you.rank)} place`, `${you.score} points`, "Thanks for playing."],
+  }[s.phase];
+  $("title").textContent = title;
+  $("points").textContent = points;
+  $("detail").textContent = detail;
+}
+
+async function pick(choice, round) {
+  if (state.you.choice) return;
+  render({ ...state, remainingMs: deadline - Date.now(), you: { ...state.you, choice } });
+  try { await post("/api/answer", { id, round, choice }); }
+  catch { connect(); } // resync with whatever the server has
+}
+
+function tick() {
+  if (state?.phase !== "question") return;
+  $("status").textContent = state.you.choice ? "Locked in. Waiting for everyone else…"
+    : `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))} seconds left`;
+}
+setInterval(tick, 250);
+
+$("join").onsubmit = async (e) => {
+  e.preventDefault();
+  $("error").textContent = "";
+  try {
+    const name = $("name").value;
+    ({ id } = await post("/api/join", { name }));
+    store.set("wsi-id", id); store.set("wsi-name", name.trim());
+    connect();
+  } catch (err) { $("error").textContent = err.message || "Couldn't reach the game. Check your Wi-Fi."; }
+};
+
+// Phones drop the connection when they lock, so reconnect on wake.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && id) connect(); });
+
+id ? connect() : showJoin();
+</script>
+</body>
+</html>
